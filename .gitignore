@@ -14,3 +14,5 @@ server/uploads/*
 !server/uploads/.gitkeep
 server/public-uploads/*
 !server/public-uploads/.gitkeep
+
+.github/modernize/
