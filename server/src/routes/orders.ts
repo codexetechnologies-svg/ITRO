@@ -584,21 +584,13 @@ ordersRouter.post("/:id/pay", requireAuth, requireRole("INDUSTRY_BUYER"), async 
 
   if (payable.length === 0) throw new AppError(409, "Nothing to pay on this order");
 
-  const isSuperAdmin = u.role === "SUPER_ADMIN";
   const isOffline = method === "wire";
 
-  if (env.nodeEnv === "production" && !isSuperAdmin && !isOffline) {
+  if (!isOffline) {
     throw new AppError(400, "Online payments must be processed through the secure payment gateway");
   }
 
-  const paymentStatus: "SUCCESS" | "PENDING" = isSuperAdmin
-    ? "SUCCESS"
-    : isOffline
-      ? "PENDING"
-      : env.nodeEnv === "development"
-        ? "SUCCESS"
-        : "PENDING";
-  const newInvoiceStatus = paymentStatus === "SUCCESS" ? "PAID" : "ISSUED";
+  const paymentStatus: "PENDING" = "PENDING";
 
   const now = new Date();
   const processed = await prisma.$transaction(async (tx) => {
@@ -613,20 +605,15 @@ ordersRouter.post("/:id/pay", requireAuth, requireRole("INDUSTRY_BUYER"), async 
             method,
             reference: body.reference ?? `PAY-${now.getTime()}-${inv.number}`,
             status: paymentStatus,
-            paidAt: paymentStatus === "SUCCESS" ? now : null,
+            paidAt: null,
           },
         });
-      }
-      if (newInvoiceStatus === "PAID") {
-        await tx.invoice.update({ where: { id: inv.id }, data: { status: "PAID" } });
       }
       await tx.orderEvent.create({
         data: {
           orderId: inv.orderId,
           type: "note",
-          message: paymentStatus === "SUCCESS"
-            ? `Invoice ${inv.number} payment confirmed via ${method}`
-            : `Payment reference submitted for invoice ${inv.number} via ${method} — awaiting verification`,
+          message: `Payment reference submitted for invoice ${inv.number} via ${method} — awaiting verification`,
           actor: u.id,
         },
       });

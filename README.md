@@ -42,20 +42,23 @@ Local standard ports are:
 docker compose up -d                       # PostgreSQL
 cd server && cp ../.env.example .env
 npm install && npx prisma migrate dev --name init
-npm run seed                               # neutral demo tenants + reference catalog (no customer names)
+# Set SUPERADMIN_INITIAL_PASSWORD in server/.env before running the seed.
+npm run seed                               # platform admin + reference catalog
 npm run dev                                # http://localhost:4000
 cd ../web && npm install && npm run dev    # http://localhost:5000
 ```
 
-## Seeded demo logins (neutral)
+Set `SUPERADMIN_INITIAL_PASSWORD` in `server/.env` before running the seed. To create local demo logins, also set `NODE_ENV=development`, `SEED_DEMO_USERS=true`, and `DEMO_USERS_PASSWORD`, then run `npm run seed` from the repository root. The demo password must be at least 10 characters and contain an uppercase letter and a number. This option is development-only; never enable it in production. Existing accounts at these demo email addresses have their password and demo role restored when this opt-in seed runs. The super-admin email defaults to `super@rix.local` and can be changed with `SEED_SUPERADMIN_EMAIL`.
+
+## Development demo logins
 
 | Role | Email | Password |
 |---|---|---|
-| Platform super admin | super@rix.local | Rix@12345 |
-| Institution admin | admin@northgate.rix.local | Rix@12345 |
-| Lab manager | labmgr@northgate.rix.local | Rix@12345 |
-| Operator | operator@northgate.rix.local | Rix@12345 |
-| Industry buyer | buyer@meridian.rix.local | Rix@12345 |
+| Platform super admin | super@rix.local | `ITRO@12345` |
+| Institution admin | admin@northgate.rix.local | `ITRO@12345` |
+| Lab manager | labmgr@northgate.rix.local | `ITRO@12345` |
+| Operator | operator@northgate.rix.local | `ITRO@12345` |
+| Industry buyer | buyer@meridian.rix.local | `ITRO@12345` |
 
 ## Core modules
 

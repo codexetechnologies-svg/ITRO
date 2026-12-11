@@ -1,7 +1,7 @@
 # ITRO Platform — Free Tier Deployment & Security Hardening Guide
 
 > **Target Version:** ITRO v1.0.0 (Production Release Candidate)  
-> **Target Environments:** Free Tier Deployment (Vercel + Render + Supabase + Cloudflare R2)  
+> **Target Environments:** Free Tier Deployment (Vercel + Render + managed PostgreSQL + Cloudflare R2)
 > **Security Baseline:** Hardened against OWASP Top 10, Layer 7 Floods, Brute-Force, and IDOR (Moderate to Below-High Threat Level)
 
 ---
@@ -59,9 +59,9 @@ To run ITRO with high performance, zero hosting cost, and enterprise security, w
                                        ┌─────────────────────────────────────┴─────────────────────────────────────┐
                                        ▼                                                                           ▼
                           ┌─────────────────────────┐                                                 ┌─────────────────────────┐
-                          │   Supabase (Free Tier)  │                                                 │  Cloudflare R2 Storage  │
-                          │   PostgreSQL Database   │                                                 │   S3-Compatible Object  │
-                          │   (Pooled Port 6543)    │                                                 │   (10 GB Free, $0 Egress)│
+                          │ Managed PostgreSQL DB  │                                                 │  Cloudflare R2 Storage  │
+                          │ Provider-selected plan  │                                                 │   S3-Compatible Object  │
+                          │   PostgreSQL Database   │                                                 │   (10 GB Free, $0 Egress)│
                           └─────────────────────────┘                                                 └─────────────────────────┘
 ```
 
@@ -71,7 +71,7 @@ To run ITRO with high performance, zero hosting cost, and enterprise security, w
 |---|---|---|---|
 | **Frontend** | **Vercel** (Hobby) | 100 GB Bandwidth/mo, Global Edge Network, SSL | Hosts React SPA, handles client routing |
 | **Backend API** | **Render.com** (Free) | 750 free instance hours/mo, 512 MB RAM | Runs Express API, handles business logic |
-| **Database** | **Supabase** | 500 MB PostgreSQL, Supavisor connection pooling | Stores all multi-tenant relational data |
+| **Database** | **Managed PostgreSQL** | Depends on the selected provider and plan | Stores all multi-tenant relational data |
 | **File Storage** | **Cloudflare R2** | 10 GB Storage, 1M write/mo, 10M read/mo, **$0 egress fees** | Stores public images & private test reports |
 | **Edge Security** | **Cloudflare DNS** | Unlimited DDoS protection, Universal SSL, Web Application Firewall | Mitigates Layer 7 attacks, caches static assets |
 
@@ -79,36 +79,18 @@ To run ITRO with high performance, zero hosting cost, and enterprise security, w
 
 ## 3. Step-by-Step Free Tier Deployment Guide
 
-### Phase 1: Database Setup on Supabase (PostgreSQL)
+### Phase 1: PostgreSQL Database Setup
 
-1. **Create a Supabase Project:**
-   - Sign up at [supabase.com](https://supabase.com).
-   - Click **New Project**.
-   - Set **Name**: `itro-production` (or `itro-staging`).
-   - Set a strong **Database Password** (store this securely).
-   - Select your closest region (e.g., `ap-south-1` Mumbai or `us-east-1`).
-   - Choose the **Free Plan**.
-
-2. **Retrieve Database Connection Strings:**
-   - In Supabase, go to **Project Settings** → **Database** → **Connection String**.
-   - Note down two strings:
-     - **Session / Pooled URL (Port 6543):**
-       `postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true`
-     - **Direct URL (Port 5432):**
-       `postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres`
-
-3. **Deploy Database Schema & Migrations:**
-   Run the Prisma migration from your local workstation root terminal to deploy all 45 tables, 33 indexes, and constraints into Supabase:
-   ```bash
-   # On Windows PowerShell
-   $env:DATABASE_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:6543/postgres?pgbouncer=true"
-   $env:DIRECT_URL="postgresql://postgres.[PROJECT_REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres"
+1. Provision a managed PostgreSQL database with a provider and plan that meet your availability, backup, region, and budget requirements. Create separate databases or schemas for staging and production.
+2. Obtain the provider's PostgreSQL connection URL. Configure `DATABASE_URL` for API runtime traffic and `DIRECT_URL` for Prisma migrations. Keep the `schema=itro` setting and apply any connection-pool parameters required by your provider. If the provider uses one connection for both workloads, the same URL can be used for both variables.
+3. Store the connection URLs in the deployment secret manager. Do not commit credentials or include them in tickets or chat.
+4. Deploy the database schema and migrations from the repository root:
+   ```powershell
    npx prisma migrate deploy --schema=server/prisma/schema.prisma
    ```
-
-4. **Seed Initial Platform Data (Optional but Recommended):**
+5. Seed initial platform data when required:
    ```bash
-   npx tsx server/src/seed.ts
+   npm run seed
    ```
 
 ---
@@ -132,8 +114,6 @@ Cloudflare R2 provides an S3-compatible API with **10 GB of free storage and zer
    - Under bucket settings, enable **R2.dev subdomain** or connect a custom subdomain like `media.yourdomain.com`.
    - Set `STORAGE_PUBLIC_BASE_URL=https://pub-<hash>.r2.dev` (or your custom media domain).
 
-*(Alternative: If you prefer Supabase Storage, Supabase also provides an S3-compatible endpoint under Project Settings → Storage → S3 Connection).*
-
 ---
 
 ### Phase 3: Backend Deployment on Render.com
@@ -146,7 +126,7 @@ Render offers a free Web Service tier that natively runs Node.js long-running pr
    - Select your ITRO repository.
 2. **Configure Service Settings:**
    - **Name:** `itro-api`
-   - **Region:** Closest to your Supabase DB region (e.g., Singapore or Frankfurt).
+   - **Region:** Closest to your managed PostgreSQL database region.
    - **Branch:** `main`
    - **Root Directory:** `server`
    - **Runtime:** `Node`
@@ -160,8 +140,8 @@ Render offers a free Web Service tier that natively runs Node.js long-running pr
    |---|---|
    | `NODE_ENV` | `production` |
    | `PORT` | `4000` |
-   | `DATABASE_URL` | Your Supabase pooled URL (`port 6543?pgbouncer=true`) |
-   | `DIRECT_URL` | Your Supabase direct URL (`port 5432`) |
+   | `DATABASE_URL` | Managed PostgreSQL runtime connection URL |
+   | `DIRECT_URL` | Managed PostgreSQL migration connection URL |
    | `JWT_SECRET` | Generate a strong 64-character random string (e.g. `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`) |
    | `JWT_EXPIRES_IN` | `7d` |
    | `CORS_ORIGIN` | `https://your-frontend.vercel.app` (replace with your Vercel URL) |
@@ -367,6 +347,6 @@ Fill in your actual deployment endpoints below for your operations team:
 
 - **Frontend URL (Vercel):** `https://__________________________.vercel.app`
 - **Backend API URL (Render):** `https://__________________________.onrender.com`
-- **Database Host (Supabase):** `aws-0-________.pooler.supabase.com:6543`
+- **Database Host (managed PostgreSQL):** `________________________________`
 - **Object Storage Bucket (R2):** `itro-storage`
 - **Cloudflare DNS Domain:** `https://__________________________`

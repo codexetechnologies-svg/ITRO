@@ -24,7 +24,12 @@ app.use((_req, res, next) => {
   next();
 });
 
-app.use(express.json({ limit: "2mb" }));
+app.use(express.json({
+  limit: "2mb",
+  verify: (req, _res, buf) => {
+    (req as express.Request & { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+  },
+}));
 
 // Only the separate public image directory is exposed; private files are never static.
 if (env.storageDriver === "local") {

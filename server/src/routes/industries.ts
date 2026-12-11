@@ -144,7 +144,7 @@ industriesRouter.get("/technologies/:slug", async (req, res) => {
   const tech = await prisma.technology.findUnique({ where: { slug: req.params.slug } });
   if (!tech) throw new AppError(404, "Technology not found");
   const cats = tech.categories;
-  const publishedInst = { facility: { institution: { isPublished: true, onExchange: true } } };
+  const publishedInst = { facility: { institution: { isApproved: true, isPublished: true, onExchange: true } } };
 
   const [tests, instruments, serviceCount] = await Promise.all([
     prisma.testDefinition.findMany({
@@ -164,7 +164,7 @@ industriesRouter.get("/technologies/:slug", async (req, res) => {
         facility: { select: { id: true, name: true, institution: { select: { id: true, name: true, slug: true, city: true, state: true } } } },
       },
     }),
-    prisma.service.count({ where: { isActive: true, category: { in: cats }, institution: { isPublished: true, onExchange: true } } }),
+    prisma.service.count({ where: { isActive: true, category: { in: cats }, institution: { isApproved: true, isPublished: true, onExchange: true } } }),
   ]);
 
   // Distinct facilities hosting these instruments.

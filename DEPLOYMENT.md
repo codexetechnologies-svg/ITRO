@@ -77,8 +77,8 @@ rix-platform/
 |---|---|---|
 | `NODE_ENV` | yes | `production` |
 | `PORT` | yes | `4000` (default 4000; on PaaS read the injected `PORT`) |
-| `DATABASE_URL` | yes | Supabase pooled PostgreSQL URL for API runtime traffic. Use the pooler host/port and Prisma parameters such as `pgbouncer=true&connection_limit=1`; retain `schema=itro` and URL-encode special characters in the password. |
-| `DIRECT_URL` | yes | Direct PostgreSQL URL for Prisma migrations/schema operations, using the Supabase direct host/port (or session pooler if direct IPv6 is unavailable); retain `schema=itro` and URL-encode special characters in the password. Never commit either URL. |
+| `DATABASE_URL` | yes | PostgreSQL connection URL for API runtime traffic. Retain `schema=itro`; use the provider's recommended pooler parameters when applicable and URL-encode special characters in the password. |
+| `DIRECT_URL` | yes | Direct PostgreSQL connection URL for Prisma migrations/schema operations; retain `schema=itro`. Use the same value as `DATABASE_URL` if the provider does not require separate pooled and direct connections. Never commit either URL. |
 | `JWT_SECRET` | yes | Strong random string (≥ 32 chars). **Generate a new one for prod** |
 | `JWT_EXPIRES_IN` | yes | e.g. `7d` |
 | `CORS_ORIGIN` | yes | Frontend origin, e.g. `https://itro.example.com`. **Comma-separate** multiple origins. Do **not** use `*` in production |
@@ -456,7 +456,7 @@ provider/operator portal is `/operator`. Institution administration is under
 ## 8. Database
 
 - **Engine:** PostgreSQL. **Schema:** `itro` (all app tables live here — the database may be shared, but ITRO is isolated to this schema). The `?schema=itro` suffix on `DATABASE_URL` is required.
-- Set `DATABASE_URL` to the Supabase pooled connection for API runtime requests and `DIRECT_URL` to the direct/session connection for Prisma Migrate. The datasource uses `DIRECT_URL` for migration operations. Configure both in the deployment secret manager using the exact values from Supabase Connect; do not copy credentials into tracked files or chat. A safe placeholder template is in `server/.env.supabase.example`.
+- Set `DATABASE_URL` to the PostgreSQL connection for API runtime requests and `DIRECT_URL` to the direct connection for Prisma Migrate. The datasource uses `DIRECT_URL` for migration operations. Follow the selected provider's connection guidance and configure both values in the deployment secret manager; do not commit credentials or paste them into tickets or chat.
 - **Apply schema:** `npx prisma migrate deploy` (applies committed migrations; safe to re-run).
 - The `docker-compose.yml` in the repo is a **local-dev Postgres only** — it is **not** used in production.
 

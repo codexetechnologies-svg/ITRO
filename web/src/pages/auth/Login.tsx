@@ -62,7 +62,7 @@ export default function Login() {
 
       <div className="mt-6 rounded-lg border border-surface-border bg-surface-subtle p-3 text-xs text-ink-muted">
         <p className="font-semibold text-ink-soft">Demo logins</p>
-        <p className="mt-1">Use the seeded accounts from your environment. Each role (buyer, lab manager, operator, platform admin) routes to its own workspace after sign-in.</p>
+        <p className="mt-1">Development demo accounts require explicit opt-in seeding. Use the password configured for your environment; each role routes to its own workspace after sign-in.</p>
       </div>
     </AuthShell>
   );

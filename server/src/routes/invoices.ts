@@ -1,5 +1,4 @@
 import { Router } from "express";
-import { z } from "zod";
 import { prisma } from "../db";
 import { AppError, paginate, pageResult, strParam } from "../http";
 import { requireAuth, currentUser, type AuthUser } from "../middleware/auth";
@@ -61,48 +60,7 @@ invoicesRouter.get("/:id", requireAuth, async (req, res) => {
   res.json(invoice);
 });
 
-const paySchema = z.object({
-  method: z.enum(["upi", "card", "netbanking", "wire"]),
-  reference: z.string().optional(),
-});
-
-// POST /invoices/:id/pay — buyer(own): Payment SUCCESS, Invoice PAID (simulated gateway, real rows)
+// Payment is provider-gateway/administrator controlled; this endpoint never marks an invoice paid.
 invoicesRouter.post("/:id/pay", requireAuth, async (req, res) => {
-  const u = currentUser(req);
-  const { invoice, isBuyer } = await loadInvoiceForActor(req.params.id, u);
-  if (u.role !== "SUPER_ADMIN" && u.role !== "INDUSTRY_BUYER") {
-    throw new AppError(403, "Only the buyer can pay this invoice");
-  }
-  if (u.role === "INDUSTRY_BUYER" && !isBuyer) throw new AppError(403, "Not your invoice");
-  if (invoice.status === "PAID") throw new AppError(409, "Invoice already paid");
-  if (invoice.status === "VOID") throw new AppError(409, "Invoice is void");
-
-  const body = paySchema.parse(req.body);
-  const now = new Date();
-
-  const result = await prisma.$transaction(async (tx) => {
-    const payment = await tx.payment.create({
-      data: {
-        invoiceId: invoice.id,
-        amount: invoice.total,
-        method: body.method,
-        reference: body.reference ?? `PAY-${now.getTime()}`,
-        status: "SUCCESS",
-        paidAt: now,
-      },
-    });
-    const updated = await tx.invoice.update({
-      where: { id: invoice.id },
-      data: { status: "PAID" },
-    });
-    await tx.orderEvent.create({
-      data: { orderId: invoice.orderId, type: "note", message: `Invoice ${invoice.number} paid via ${body.method}`, actor: u.id },
-    });
-    return { payment, invoice: updated };
-  });
-
-  await prisma.auditLog.create({
-    data: { userId: u.id, action: "pay", entity: "Invoice", entityId: invoice.id, meta: { method: body.method, amount: invoice.total } },
-  });
-  res.json(result);
+  throw new AppError(410, "Direct invoice payment is disabled. Use the secure Razorpay or offline payment flow.");
 });

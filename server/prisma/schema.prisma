@@ -108,6 +108,7 @@ model Institution {
   name           String
   slug           String          @unique          // subdomain / URL key
   type           InstitutionType @default(UNIVERSITY)
+  isApproved     Boolean         @default(true)     // provider listings require platform approval
   addressLine1   String?
   addressLine2   String?
   city           String?
@@ -642,6 +643,10 @@ model Payment {
   amount    Float
   method    String        // upi | card | netbanking | wire
   reference String?
+  gatewayOrderId    String?
+  gatewayPaymentId  String? @unique
+  currency          String @default("INR")
+  rawStatus         String?
   status    PaymentStatus @default(PENDING)
   paidAt    DateTime?
   createdAt DateTime      @default(now())
@@ -673,6 +678,7 @@ model PlatformSetting {
   razorpayEnabled   Boolean @default(false)
   razorpayKeyId     String?
   razorpayKeySecret String?
+  razorpayWebhookSecret String?
 
   // ---- Email notifications (SMTP) ----
   emailEnabled Boolean @default(false)

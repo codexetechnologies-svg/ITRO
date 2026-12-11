@@ -8,6 +8,7 @@ import { rateLimit } from "express-rate-limit";
 import { createHash, randomBytes } from "node:crypto";
 import { env } from "../env";
 import { sendEmail } from "../lib/integrations";
+import { passwordSchema } from "../lib/password";
 
 export const authRouter = Router();
 
@@ -33,11 +34,6 @@ function setSessionCookie(res: import("express").Response, token: string) {
 function clearSessionCookie(res: import("express").Response) {
   res.clearCookie("rix_session", authCookieOptions);
 }
-
-const passwordSchema = z.string()
-  .min(10, "Password must be at least 10 characters")
-  .regex(/[A-Z]/, "Password must contain an uppercase letter")
-  .regex(/[0-9]/, "Password must contain a number");
 
 const registerSchema = z.object({
   name: z.string().min(1),
@@ -141,8 +137,9 @@ authRouter.post("/register-provider", authAttemptLimiter, async (req, res) => {
       city: body.city,
       state: body.state,
       country: body.country || "India",
-      isPublished: true,
-      onExchange: true,
+      isApproved: false,
+      isPublished: false,
+      onExchange: false,
     },
   });
 
